@@ -11,9 +11,10 @@ Most agent frameworks are opinionated about orchestration, memory, and persisten
 ## Install
 
 ```bash
-pip install -e ".[all]"        # OpenAI + Anthropic + jsonschema validation
-pip install -e ".[anthropic]"  # Claude only
-pip install -e ".[openai]"     # OpenAI / Ollama / any OpenAI-compatible API
+uv pip install -e ".[all]"        # everything
+uv pip install -e ".[anthropic]"  # Claude only
+uv pip install -e ".[openai]"     # OpenAI / Ollama / any OpenAI-compatible API
+uv pip install -e ".[server]"     # REST server + CLI
 ```
 
 Core has zero dependencies. Provider extras pull in the relevant SDK.
@@ -48,13 +49,67 @@ result = agent.run("What is 2 + 40?")
 print(result.output)   # "The answer is 42."
 ```
 
+## REST server
+
+Nexus ships with a REST server so any HTTP client can open a conversation and chat with the agent.
+
+**Start the server:**
+
+```bash
+uv pip install -e ".[server]"
+nexus serve                        # defaults to Ollama on localhost:11434
+nexus serve --port 3000            # custom port
+nexus serve --host 0.0.0.0         # expose to the network
+nexus serve --reload               # auto-reload on code changes
+```
+
+**Provider selection via environment variables:**
+
+| Variable | Default | Description |
+|---|---|---|
+| `NEXUS_PROVIDER` | `ollama` | `ollama` / `anthropic` / `openai` |
+| `NEXUS_MODEL` | provider default | Model name override |
+| `NEXUS_SYSTEM_PROMPT` | `You are a helpful assistant.` | Agent system prompt |
+| `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | Ollama server URL |
+
+```bash
+NEXUS_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-... nexus serve
+NEXUS_PROVIDER=openai    OPENAI_API_KEY=sk-...    nexus serve
+NEXUS_PROVIDER=ollama    NEXUS_MODEL=llama3.1     nexus serve
+```
+
+**Endpoints:**
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/conversations` | Create a new conversation |
+| `POST` | `/conversations/{id}/chat` | Send a message, get the agent's reply |
+| `GET` | `/conversations/{id}` | Fetch the full message history |
+| `DELETE` | `/conversations/{id}` | Delete a conversation |
+
+Interactive API docs available at `http://localhost:8000/docs`.
+
+**Example:**
+
+```bash
+# open a conversation
+curl -X POST http://localhost:8000/conversations
+# → {"id": "abc-123"}
+
+# chat
+curl -X POST http://localhost:8000/conversations/abc-123/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "What is 2 + 40?"}'
+# → {"reply": "The answer is 42.", "steps": 2, "stopped_reason": "completed"}
+```
+
 ## Supported providers
 
 | Provider | Class | Notes |
 |---|---|---|
+| Ollama (local) | `OpenAIProvider` | No API key needed, runs fully local |
 | Anthropic | `AnthropicProvider` | Requires `ANTHROPIC_API_KEY` |
 | OpenAI | `OpenAIProvider` | Requires `OPENAI_API_KEY` |
-| Ollama / local | `OpenAIProvider` | Point `base_url` at the local server, `api_key="ollama"` |
 | Any OpenAI-compatible | `OpenAIProvider` | vLLM, LM Studio, together.ai, etc. |
 
 Adding a new backend means implementing one method — `complete(messages, tools, max_tokens) -> Completion`.
@@ -75,10 +130,12 @@ python examples/live_demo.py
 nexus/
   agent.py          # the reason → act → observe loop
   types.py          # Message, Completion, ToolCall, ToolResult
+  cli.py            # nexus CLI (nexus serve)
+  server.py         # FastAPI REST server
   providers/
     base.py         # LLMProvider ABC
     anthropic.py    # Claude
-    openai.py       # OpenAI + compatible
+    openai.py       # OpenAI + Ollama + compatible
   tools/
     base.py         # ToolSpec, Tool, ToolRegistry
     builtin.py      # shell, python exec, file I/O built-ins

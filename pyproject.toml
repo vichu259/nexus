@@ -5,11 +5,15 @@ description = "A generic, provider-agnostic agentic harness."
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+nexus = "nexus.cli:main"
+
 [project.optional-dependencies]
 anthropic = ["anthropic>=0.40"]
 openai = ["openai>=1.40"]
 validation = ["jsonschema>=4.0"]
-all = ["anthropic>=0.40", "openai>=1.40", "jsonschema>=4.0"]
+server = ["fastapi>=0.111", "uvicorn[standard]>=0.29"]
+all = ["anthropic>=0.40", "openai>=1.40", "jsonschema>=4.0", "fastapi>=0.111", "uvicorn[standard]>=0.29"]
 
 [build-system]
 requires = ["setuptools>=68"]
