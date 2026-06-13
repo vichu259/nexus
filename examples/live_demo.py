@@ -20,7 +20,7 @@ def build_provider():
     # --- Local Ollama / Gemma 4 (no API key, fully local): ---
     from nexus.providers import OpenAIProvider
 
-    return OpenAIProvider(model="gemma4",          # adjust if `ollama list` shows a different tag
+    return OpenAIProvider(model="gemma4",
                           base_url="http://localhost:11434/v1",
                           api_key="ollama")
 
@@ -39,7 +39,11 @@ def main() -> None:
     agent = Agent(
         provider=build_provider(),
         tools=tools,
-        system_prompt="You are a careful engineering assistant. Use tools when helpful.",
+        system_prompt=(
+            "You are a careful engineering assistant with access to tools. "
+            "Always use the available tools when they can help answer the request. "
+            "Do not guess or make up answers — use a tool to get accurate results."
+        ),
         on_step=lambda i, c: print(f"[step {i}] {c.stop_reason} "
                                    f"{[t.name for t in c.message.tool_calls]}"),
     )

@@ -124,14 +124,59 @@ python examples/offline_demo.py
 python examples/live_demo.py
 ```
 
+## Telemetry
+
+Every agent run is recorded to a local SQLite database (`nexus.db` by default). The server wires this up automatically — nothing to configure.
+
+**What is stored:**
+
+- Every agent step: stop reason, input/output tokens, tool calls made
+- Final message history (user + assistant turns) per conversation
+- Conversation creation timestamps
+
+**Dashboard** — open `http://localhost:8000/dashboard` in your browser:
+
+- Summary cards: total conversations, messages, tokens
+- Token usage over time (input vs output)
+- Conversations per day
+- Tool call breakdown
+- Recent conversations table
+
+Auto-refreshes every 10 seconds.
+
+**Raw metrics JSON** at `http://localhost:8000/metrics`.
+
+**Use telemetry outside the server** (e.g. in a script):
+
+```python
+from nexus.telemetry import Telemetry
+
+tel = Telemetry("my_runs.db")
+tel.record_conversation("run-1")
+
+agent = Agent(
+    provider=...,
+    on_step=tel.make_on_step("run-1"),
+)
+result = agent.run("do something")
+tel.record_messages("run-1", result.messages)
+```
+
+Change the database path via the `NEXUS_DB` env var when using the server:
+
+```bash
+NEXUS_DB=/data/nexus.db nexus serve
+```
+
 ## Project layout
 
 ```
 nexus/
   agent.py          # the reason → act → observe loop
   types.py          # Message, Completion, ToolCall, ToolResult
+  telemetry.py      # SQLite telemetry + dashboard data
   cli.py            # nexus CLI (nexus serve)
-  server.py         # FastAPI REST server
+  server.py         # FastAPI REST server + /dashboard
   providers/
     base.py         # LLMProvider ABC
     anthropic.py    # Claude
